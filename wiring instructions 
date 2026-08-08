@@ -1,0 +1,17 @@
+​1. INMP441 Microphone Connections
+​VDD: Connect to the 3V3 (or 3.3V) pin on the ESP32-S3.
+​GND: Connect to the common Ground (GND) pin on the ESP32-S3.
+​L/R: Connect to GND (tied low to select the left audio channel).
+​WS: Connect to the designated GPIO pin on the ESP32-S3 for Word Select.
+​SCK: Connect to the designated GPIO pin on the ESP32-S3 for Serial Clock / Bit Clock.
+​SD: Connect to the designated GPIO pin on the ESP32-S3 for Serial Data (Input).
+​2. MAX98357A Amplifier & Speaker Connections
+​Speaker:
+​Connect the speaker wires to the positive (+) and negative (-) output terminals of the MAX98357A module.
+​MAX98357A Power & Control:
+​VIN: Connect to the 5V (or 5V/Vin) supply pin.
+​GND: Connect to the common Ground (GND) pin.
+​GAIN: Leave floating or connect as needed for gain adjustment (tied accordingly per module layout).
+​DIN (Data In): Connect to the designated I2S Data output GPIO pin on the ESP32-S3.
+​BCLK (Bit Clock): Connect to the I2S Bit Clock GPIO pin on the ESP32-S3.
+​LRC (Left/Right Clock / WS): Connect to the I2S Word Select GPIO pin on the ESP32-S3.
