@@ -1,0 +1,424 @@
+esphome:
+name: jarvis-home-theater
+friendly_name: jarvis home theater
+platformio_options:
+board_build.flash_mode: dio
+on_boot:
+- light.turn_on:
+id: led_ww
+blue: 100%
+brightness: 60%
+effect: fast pulse
+
+esp32:
+board: esp32-s3-devkitc-1
+framework:
+type: esp-idf
+
+sdkconfig_options:
+CONFIG_ESP32S3_DEFAULT_CPU_FREQ_240: "y"
+CONFIG_ESP32S3_DATA_CACHE_64KB: "y"
+CONFIG_ESP32S3_DATA_CACHE_LINE_64B: "y"
+CONFIG_AUDIO_BOARD_CUSTOM: "y"
+
+psram:
+mode: octal # Please change this to quad for N8R2 and octal for N16R8
+speed: 80MHz
+
+Enable logging
+logger:
+hardware_uart: UART0
+
+api:
+encryption:
+key: "your key here"
+on_client_connected:
+then:
+- delay: 50ms
+- light.turn_off: led_ww
+- micro_wake_word.start:
+on_client_disconnected:
+then:
+- voice_assistant.stop:
+
+ota:
+• platform: esphome
+password: "your password here"
+
+wifi:
+ssid: !secret wifi_ssid
+password: !secret wifi_password
+Enable fallback hotspot (captive portal) in case wifi connection fails
+ap:
+ssid: "Esp32-S3-Wake-Word"
+password: "your password here"
+
+captive_portal:
+
+button:
+• platform: restart
+name: "Restart"
+id: but_rest
+
+switch:
+• platform: template
+id: mute
+name: mute
+optimistic: true
+on_turn_on: 
+◦ micro_wake_word.stop:
+◦ voice_assistant.stop:
+◦ light.turn_on:
+id: led_ww
+red: 100%
+green: 0%
+blue: 0%
+brightness: 60%
+effect: fast pulse
+◦ light.turn_on:
+id: led_strip
+red: 100%
+green: 0%
+blue: 0%
+brightness: 60%
+effect: fast pulse
+
+- delay: 2s
+- light.turn_off:
+id: led_ww
+- light.turn_off:
+id: led_strip
+
+- light.turn_on:
+id: led_ww
+red: 100%
+green: 0%
+blue: 0%
+brightness: 30%
+- light.turn_on:
+id: led_strip
+red: 100%
+green: 0%
+blue: 0%
+brightness: 30%
+
+on_turn_off:
+- micro_wake_word.start:
+- light.turn_on:
+id: led_ww
+red: 0%
+green: 100%
+blue: 0%
+brightness: 60%
+effect: fast pulse
+- light.turn_on:
+id: led_strip
+red: 0%
+green: 100%
+blue: 0%
+brightness: 60%
+effect: fast pulse
+- delay: 2s
+- light.turn_off:
+id: led_strip
+- light.turn_off:
+id: led_ww
+• platform: template
+id: timer_ringing
+optimistic: true
+internal: False
+name: "Timer Ringing"
+restore_mode: ALWAYS_OFF
+• platform: template
+id: wake_sound
+name: "Wake sound"
+icon: "mdi:bullhorn"
+entity_category: config
+optimistic: true
+restore_mode: RESTORE_DEFAULT_ON
+
+Adjustable wake word detection sensitivity
+select:
+• platform: template
+id: wake_word_sensitivity
+name: "Wake word sensitivity"
+entity_category: config
+optimistic: true
+restore_value: true
+initial_option: Moderately sensitive
+options: 
+◦ Slightly sensitive
+◦ Moderately sensitive
+◦ Very sensitive
+on_value:
+lambda: |-
+// Quantized cutoffs apply to hey_jarvis; archie keeps its default cutoff
+if (x == "Slightly sensitive") {
+id(hey_jarvis).set_probability_cutoff(247);
+} else if (x == "Moderately sensitive") {
+id(hey_jarvis).set_probability_cutoff(235);
+} else if (x == "Very sensitive") {
+id(hey_jarvis).set_probability_cutoff(212);
+}
+• platform: template
+id: noise_suppression_level
+name: "Noise suppression level"
+entity_category: config
+optimistic: true
+restore_value: true
+initial_option: medium
+options: 
+◦ "off"
+◦ low
+◦ medium
+◦ high
+◦ max
+on_value:
+lambda: |-
+if (x == "off") {
+id(va).set_noise_suppression_level(0);
+} else if (x == "low") {
+id(va).set_noise_suppression_level(1);
+} else if (x == "medium") {
+id(va).set_noise_suppression_level(2);
+} else if (x == "high") {
+id(va).set_noise_suppression_level(3);
+} else if (x == "max") {
+id(va).set_noise_suppression_level(4);
+}
+
+number:
+• platform: template
+id: mic_auto_gain
+name: "Microphone auto gain"
+unit_of_measurement: dBFS
+entity_category: config
+optimistic: true
+restore_value: true
+initial_value: 31
+min_value: 0
+max_value: 31
+step: 1
+on_value:
+then:
+lambda: "id(va).set_auto_gain((uint8_t)x);"
+• platform: template
+id: mic_volume_multiplier
+name: "Microphone volume multiplier"
+entity_category: config
+optimistic: true
+restore_value: true
+initial_value: 4.0
+min_value: 0
+max_value: 20
+step: 0.1
+on_value:
+then:
+lambda: "id(va).set_volume_multiplier(x);"
+
+GPIO Mute Button Config
+binary_sensor:
+• platform: gpio
+id: button01
+name: "Mute Button" # Physical Mute switch
+pin:
+number: GPIO10 #Physical Button connected to this pin.
+inverted: True
+mode:
+input: True
+pullup: True
+on_press:
+if:
+condition:
+switch.is_on: timer_ringing
+then:
+- switch.turn_off: timer_ringing
+else:
+- switch.toggle: mute
+
+light:
+• platform: esp32_rmt_led_strip
+id: led_ww
+rgb_order: GRB
+pin: GPIO48
+num_leds: 1
+rmt_symbols: 96
+chipset: ws2812
+name: "On board light"
+effects: 
+◦ pulse:
+◦ pulse:
+name: "Fast Pulse"
+transition_length: 0.5s
+update_interval: 0.5s
+min_brightness: 0%
+max_brightness: 100%
+
+• platform: esp32_rmt_led_strip
+id: led_strip # LED Strip Config
+rgb_order: GRB
+pin: GPIO09
+num_leds: 29
+rmt_symbols: 96
+chipset: ws2812
+name: "Led Strip"
+effects: 
+◦ pulse:
+◦ pulse:
+name: "Fast Pulse"
+transition_length: 0.5s
+update_interval: 0.5s
+min_brightness: 0%
+max_brightness: 100%
+◦ addressable_scan:
+name: "Scan Effect With Custom Values"
+move_interval: 5ms
+scan_width: 10
+
+Audio and Voice Assistant Config
+i2s_audio:
+• id: i2s_in # For microphone
+i2s_lrclk_pin: GPIO3 #WS
+i2s_bclk_pin: GPIO2 #SCK
+
+• id: i2s_speaker #For Speaker
+i2s_lrclk_pin: GPIO6 #LRC
+i2s_bclk_pin: GPIO7 #BLCK
+
+microphone:
+• platform: i2s_audio
+id: va_mic
+adc_type: external
+i2s_din_pin: GPIO4 #SD
+channel: left
+pdm: false
+i2s_audio_id: i2s_in
+bits_per_sample: 32bit
+
+speaker:
+• platform: i2s_audio
+id: i2s_audio_speaker
+sample_rate: 48000
+bits_per_sample: 32bit
+i2s_audio_id: i2s_speaker
+i2s_dout_pin: GPIO8 # DIN Pin of the MAX98357A Audio Amplifier
+dac_type: external
+channel: stereo
+timeout: never
+buffer_duration: 100ms
+
+media_player:
+• platform: speaker
+id: external_media_player
+name: Media Player
+internal: False
+volume_increment: 0.05
+volume_min: 0.4
+volume_max: 1
+announcement_pipeline:
+speaker: i2s_audio_speaker
+format: FLAC # FLAC is the least processor intensive codec
+num_channels: 1 # Stereo audio is unnecessary for announcements
+sample_rate: 48000
+files: 
+◦ id: timer_finished_sound
+file: https://github.com/esphome/home-assistant-voice-pe/raw/dev/sounds/timer_finished.flac
+◦ id: wake_word_triggered_sound
+file: https://github.com/esphome/home-assistant-voice-pe/raw/dev/sounds/wake_word_triggered.flac
+
+micro_wake_word:
+id: mww
+on_wake_word_detected:
+- if:
+condition:
+switch.is_on: wake_sound
+then:
+- media_player.speaker.play_on_device_media_file:
+media_file: wake_word_triggered_sound
+- delay: 300ms
+- voice_assistant.start:
+wake_word: !lambda return wake_word;
+silence_detection: true
+- light.turn_on:
+id: led_ww
+red: 30%
+green: 30%
+blue: 70%
+brightness: 60%
+effect: fast pulse
+- light.turn_on:
+id: led_strip
+effect: "Scan Effect With Custom Values"
+red: 80%
+green: 0%
+blue: 80%
+brightness: 80%
+models:
+- model: hey_jarvis
+id: hey_jarvis
+- model: ../www/openwakeword/archie.json
+id: archie
+
+voice_assistant:
+id: va
+microphone: va_mic
+micro_wake_word: mww
+auto_gain: 31dBFS
+noise_suppression_level: 2
+volume_multiplier: 4.0
+media_player: external_media_player
+on_stt_end:
+then:
+- light.turn_off: led_ww
+- light.turn_off: led_strip
+on_error:
+- micro_wake_word.start:
+on_end:
+then:
+- light.turn_off: led_ww
+- light.turn_off: led_strip
+- wait_until:
+not:
+voice_assistant.is_running:
+- micro_wake_word.start:
+
+on_timer_finished:
+- micro_wake_word.stop:
+- voice_assistant.stop:
+- switch.turn_on: timer_ringing
+- wait_until:
+not:
+microphone.is_capturing:
+
+- wait_until:
+not:
+micro_wake_word.is_running:
+- light.turn_on:
+id: led_strip
+effect: "Scan Effect With Custom Values"
+red: 80%
+green: 0%
+blue: 30%
+brightness: 80%
+
+- media_player.speaker.play_on_device_media_file:
+media_file: timer_finished_sound
+- micro_wake_word.start:
+- wait_until:
+and:
+- micro_wake_word.is_running:
+# - microphone.is_capturing:
+- while:
+condition:
+switch.is_on: timer_ringing
+then:
+- media_player.speaker.play_on_device_media_file:
+media_file: timer_finished_sound
+- delay: 2s
+- wait_until:
+not:
+speaker.is_playing:
+
+- light.turn_off: led_strip
+- micro_wake_word.start:
+
